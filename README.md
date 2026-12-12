@@ -1,2 +1,3 @@
-# ChanHome
-ChanHome is a mobile device manage room where you can book rent a room
+# demo_flutter
+
+A new Flutter project.

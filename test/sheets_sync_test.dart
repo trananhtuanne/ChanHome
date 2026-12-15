@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:demo_flutter/data/sheets_sync.dart';
 import 'package:demo_flutter/data/store.dart';
+import 'package:demo_flutter/screens/auth.dart' show refreshForLogin;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -144,4 +145,27 @@ void main() {
     expect(fake.sheets['tenants']!['t5']['name'], 'Tên thật trên Sheet');
     expect(tenant('t5')!['name'], 'Tên thật trên Sheet'); // đã tải bản trên Sheet về
   });
+
+  test('đăng nhập tải bản mới nhất: mã chủ nhà vừa cấp dùng được ngay; dùng mã xong Sheet nhận mã mới + mật khẩu đã mã hóa', () async {
+    final s = SheetsSync.i;
+    await s.push(all: true); // máy khách đã đồng bộ từ trước
+    // chủ nhà cấp mã mới trên máy khác → Sheet đổi, máy khách chưa biết
+    final acc0 = Map<String, dynamic>.from(fake.sheets['tenants']!['t18']['account']);
+    fake.sheets['tenants']!['t18'] = {...fake.sheets['tenants']!['t18'], 'account': {...acc0, 'code': '777777'}};
+    expect(tenant('t18')!['account']['code'], '275046');
+    await refreshForLogin();
+    final t = tenant('t18')!;
+    expect(t['account']['code'], '777777');
+    // khách nhập đúng mã mới → tạo mật khẩu → đẩy lên Sheet
+    setTenantPwWithCode(t, 'khoa2026');
+    await s.push();
+    final onSheet = fake.sheets['tenants']!['t18']['account'] as Map;
+    expect(onSheet['code'], isNot('777777')); // mã đã dùng bị thay bằng mã mới
+    expect(onSheet['code'], t['account']['code']);
+    expect(onSheet['pwHash'], pwHashOf(t, 'khoa2026'));
+    expect(onSheet['codeVer'], toNumTest(acc0['codeVer']) + 1);
+    expect(jsonEncode(fake.sheets['tenants']!['t18']).contains('khoa2026'), false); // không có mật khẩu thật
+  });
 }
+
+int toNumTest(Object? v) => v is num ? v.toInt() : int.parse('$v');

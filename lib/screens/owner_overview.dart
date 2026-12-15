@@ -820,7 +820,7 @@ class _TaskState extends State<TaskScreen> with Watch {
     final list = activeTenants().where((t) => t['account']?['resetReq'] != null).toList();
     if (list.isEmpty) return const [Empty('check', 'Không có việc nào cần xử lý.', 'Không có khách nào đang chờ cấp lại mã.')];
     return [
-      const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Khách báo quên mã đăng nhập. Cấp mã mới rồi gửi cho khách qua Zalo/SMS; mã cũ hết hiệu lực ngay.', style: tS)),
+      const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Khách cần mã để kích hoạt tài khoản hoặc đặt lại mật khẩu. Cấp mã mới rồi gửi cho khách qua Zalo/SMS; mã cũ hết hiệu lực ngay. Mỗi mã chỉ dùng 1 lần.', style: tS)),
       ListBox([
         for (final t in list)
           RowItem(
@@ -1588,20 +1588,20 @@ class AnonReportBlock extends StatelessWidget {
   }
 }
 
-/// Cấp mã đăng nhập mới cho khách (mã cũ hết hiệu lực ngay).
+/// Cấp mã mới cho khách (mã cũ hết hiệu lực ngay). Khách dùng mã để kích hoạt / đặt lại mật khẩu.
 Future<void> reissueCode(BuildContext context, J t) async {
-  if (!await confirmBox(context, title: 'Cấp mã đăng nhập mới', msg: 'Mã cũ của ${t['name']} sẽ hết hiệu lực ngay và khách bị đăng xuất khỏi mọi thiết bị. Bạn cần gửi mã mới cho khách.', ok: 'Cấp mã mới')) return;
+  if (!await confirmBox(context, title: 'Cấp mã mới', msg: 'Mã cũ của ${t['name']} sẽ hết hiệu lực ngay. Khách dùng mã mới (1 lần) để ${tenantHasPw(t) ? 'đặt lại mật khẩu' : 'kích hoạt tài khoản'}. Bạn cần gửi mã mới cho khách.', ok: 'Cấp mã mới')) return;
   issueLoginCode(t);
-  notify('tenant', 'Cấp lại mã đăng nhập', 'Đã cấp mã đăng nhập mới cho ${t['name']} (${placeLabel(t['roomId'], t['box'])}).', {'kind': 'tenant', 'id': t['id']}, t['propId'], t['id']);
+  notify('tenant', 'Cấp mã mới cho khách', 'Đã cấp mã mới cho ${t['name']} (${placeLabel(t['roomId'], t['box'])}).', {'kind': 'tenant', 'id': t['id']}, t['propId'], t['id']);
   commit();
   if (!context.mounted) return;
   await openSheet(
     context,
-    title: 'Mã đăng nhập mới',
+    title: 'Mã mới cho khách',
     body: (ctx, _) => [
       CardBox(
         child: Column(children: [
-          const Text('Mã đăng nhập', style: tS),
+          Text(tenantHasPw(t) ? 'Mã đặt lại mật khẩu (1 lần)' : 'Mã kích hoạt (1 lần)', style: tS),
           Text('${t['account']['code']}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 6)),
           Text('${t['name']} · ${t['phone']}', style: tS),
         ]),

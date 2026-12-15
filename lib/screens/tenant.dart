@@ -1016,19 +1016,16 @@ class _TProfileState extends State<TProfileScreen> with Watch {
       ListBox([
         RowItem(
           leading: const IconChip('key', 'blue'),
-          title: 'Mã đăng nhập',
-          sub: 'Đăng nhập bằng ${t['phone']}${(t['email'] ?? '') != '' ? ' hoặc ${t['email']}' : ''}',
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            T(showCode ? '${t['account']['code']}' : '••••••', style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 3)),
-            const SizedBox(width: 6),
-            Lnk(showCode ? 'Ẩn' : 'Hiện', () => setState(() => showCode = !showCode)),
-          ]),
+          title: 'Đổi mật khẩu',
+          sub: 'Đăng nhập bằng ${t['phone']}${(t['email'] ?? '') != '' ? ' hoặc ${t['email']}' : ''} + mật khẩu',
+          chev: true,
+          onTap: () => pwSheet(context, t),
         ),
         RowItem(
           leading: const IconChip('logout', 'red'),
           title: 'Đăng xuất',
           onTap: () async {
-            if (await confirmBox(context, title: 'Đăng xuất', msg: 'Để đăng nhập lại, bạn cần số điện thoại ${t['phone']} và mã đăng nhập ${t['account']['code']}. Hãy lưu lại mã này trước khi đăng xuất.', ok: 'Đăng xuất')) logout();
+            if (await confirmBox(context, title: 'Đăng xuất', msg: 'Để đăng nhập lại, bạn cần số điện thoại ${t['phone']} và mật khẩu của bạn. Quên mật khẩu thì nhờ chủ nhà gửi mã đặt lại.', ok: 'Đăng xuất')) logout();
           },
         ),
       ]),
@@ -1085,13 +1082,13 @@ Future<void> pwSheet(BuildContext context, J t) async {
       Btn('Hủy', () => Navigator.pop(ctx)),
       Btn.pri('Đổi mật khẩu', () {
         if (!fm.validate([
-          ('old', 'Mật khẩu hiện tại không đúng', (v) => v == t['account']['password']),
+          ('old', 'Mật khẩu hiện tại không đúng', (v) => checkTenantPw(t, '${v ?? ''}')),
           ('n1', 'Tối thiểu 6 ký tự', (v) => v != null && v.toString().length >= 6),
           ('n2', 'Mật khẩu nhập lại không khớp', (v) => v == fm.f['n1']),
         ])) {
           return;
         }
-        t['account']['password'] = fm.f['n1'];
+        changeTenantPw(t, '${fm.f['n1']}');
         Navigator.pop(ctx);
         commit();
         toast('Đã đổi mật khẩu');

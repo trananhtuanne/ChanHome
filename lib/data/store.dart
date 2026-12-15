@@ -5,7 +5,9 @@ import 'dart:math' as math;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/build_flags.dart';
 
 import '../core/i18n.dart';
 import '../core/util.dart';
@@ -187,6 +189,15 @@ void migrateV7({bool fresh = false}) {
     t['email'] ??= '';
     t['nationality'] ??= 'vn';
   }
+  // bản dùng thử: 1 khách mẫu đã có mật khẩu (để thử đăng nhập bằng mật khẩu)
+  if (kDemoMode && db['demoPwSeeded'] != true) {
+    final t = L('tenants').cast<J?>().firstWhere((x) => x!['phone'] == '0938214567' && x['name'] == 'Lê Minh Tuấn', orElse: () => null);
+    if (t != null && !tenantHasPw(t)) {
+      t['account']['pwHash'] = pwHashOf(t, demoTenantPw);
+      t['account']['pwAt'] = '2026-11-20T08:10';
+    }
+    db['demoPwSeeded'] = true;
+  }
   seedPM();
   pmTick();
   seedRenewDemo();
@@ -211,16 +222,59 @@ String genLoginCode() {
   return c;
 }
 
-/// Cấp mã đăng nhập mới (mã cũ hết hiệu lực ngay).
+/* ---------- tài khoản khách: mật khẩu + mã kích hoạt dùng 1 lần ---------- */
+/// Mật khẩu khách mẫu (chỉ bản dùng thử).
+const demoTenantPw = '123456';
+
+/// Băm mật khẩu khách (SHA-256, kèm mã khách) — trên máy và trên Google Sheet không lưu mật khẩu thật.
+String pwHashOf(J t, String pw) => sha256.convert(utf8.encode('chanhome|${t['id']}|$pw')).toString();
+bool tenantHasPw(J? t) => ('${t?['account']?['pwHash'] ?? ''}').isNotEmpty;
+bool checkTenantPw(J t, String pw) => tenantHasPw(t) && t['account']['pwHash'] == pwHashOf(t, pw);
+
+/// Cấp mã mới cho khách (mã cũ hết hiệu lực ngay). Không đăng xuất khách, không xóa mật khẩu:
+/// khách dùng mã này để kích hoạt lần đầu hoặc đặt lại khi quên mật khẩu.
 String issueLoginCode(J t) {
   final a = Map<String, dynamic>.from((t['account'] as Map?) ?? {});
-  a.addAll({'code': genLoginCode(), 'codeAt': nowStr(), 'codeVer': toNum(a['codeVer']).toInt() + 1, 'fails': 0, 'lockUntil': null, 'resetReq': null, 'activated': true});
+  a.addAll({'code': genLoginCode(), 'codeAt': nowStr(), 'fails': 0, 'lockUntil': null, 'resetReq': null});
+  a['codeVer'] ??= 1;
   t['account'] = a;
   return a['code'];
 }
 
-String loginCodeMsg(J t) =>
-    'Chào ${t['name']}, bạn đã được thêm vào ChanHome — ${propName(t['propId'])}, ${unitFull(t['roomId'], t['box'])}.\nĐăng nhập ứng dụng ChanHome bằng:\n• Số điện thoại: ${t['phone']}${(t['email'] ?? '') != '' ? '\n• hoặc Gmail: ${t['email']}' : ''}\n• Mã đăng nhập: ${t['account']['code']}\nMã dùng được nhiều lần, vui lòng lưu lại và không chia sẻ cho người khác.';
+/// Khách đã nhập đúng mã → đặt mật khẩu mới. Mã vừa dùng hết hiệu lực (đổi sang mã mới),
+/// các thiết bị khác đang đăng nhập tài khoản này bị đăng xuất.
+void setTenantPwWithCode(J t, String pw) {
+  final a = Map<String, dynamic>.from((t['account'] as Map?) ?? {});
+  t['account'] = a;
+  a.addAll({
+    'pwHash': pwHashOf(t, pw),
+    'pwAt': nowStr(),
+    'code': genLoginCode(),
+    'codeAt': nowStr(),
+    'codeVer': toNum(a['codeVer']).toInt() + 1,
+    'fails': 0,
+    'lockUntil': null,
+    'resetReq': null,
+    'activated': true,
+    'lastLogin': nowStr(),
+  });
+}
+
+/// Khách tự đổi mật khẩu khi đang đăng nhập (biết mật khẩu cũ).
+void changeTenantPw(J t, String pw) {
+  final a = Map<String, dynamic>.from((t['account'] as Map?) ?? {});
+  a.addAll({'pwHash': pwHashOf(t, pw), 'pwAt': nowStr()});
+  t['account'] = a;
+}
+
+String loginCodeMsg(J t) {
+  final first = !tenantHasPw(t);
+  return 'Chào ${t['name']}, ${first ? 'bạn đã được thêm vào ChanHome' : 'đây là mã đặt lại mật khẩu ChanHome của bạn'} — ${propName(t['propId'])}, ${unitFull(t['roomId'], t['box'])}.\n'
+      '• Tài khoản: ${t['phone']}${(t['email'] ?? '') != '' ? ' (hoặc Gmail ${t['email']})' : ''}\n'
+      '• Mã ${first ? 'kích hoạt' : 'đặt lại'}: ${t['account']['code']} (chỉ dùng 1 lần)\n'
+      '${first ? 'Mở app ChanHome → nhập số điện thoại → nhập mã → tạo mật khẩu của bạn.' : 'Mở app ChanHome → nhập số điện thoại → “Quên mật khẩu?” → nhập mã → tạo mật khẩu mới.'}\n'
+      'Không chia sẻ mã này cho người khác.';
+}
 
 /* ---------- tra cứu ---------- */
 J? _find(String key, dynamic id) {

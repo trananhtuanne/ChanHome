@@ -86,9 +86,9 @@ class _RootGateState extends State<RootGate> with Watch {
       final t = tenant(s['id']);
       final ok = t != null && t['status'] == 'active' && (s['v'] == null || s['v'] == t['account']?['codeVer']);
       if (!ok) {
-        // khách bị xóa hoặc chủ nhà vừa cấp mã mới → kết thúc phiên
+        // khách bị xóa hoặc mật khẩu vừa được đặt lại (bằng mã) trên thiết bị khác → kết thúc phiên
         final reissued = t != null && t['status'] == 'active';
-        Store.i.authMsg = reissued ? 'Chủ nhà vừa cấp mã đăng nhập mới cho bạn. Vui lòng đăng nhập lại bằng mã mới.' : 'Hồ sơ của bạn đã bị chủ nhà xóa khỏi hệ thống nên phiên đăng nhập đã kết thúc. Vui lòng liên hệ chủ nhà nếu có nhầm lẫn.';
+        Store.i.authMsg = reissued ? 'Mật khẩu tài khoản của bạn vừa được đặt lại trên thiết bị khác. Vui lòng đăng nhập lại bằng mật khẩu mới.' : 'Hồ sơ của bạn đã bị chủ nhà xóa khỏi hệ thống nên phiên đăng nhập đã kết thúc. Vui lòng liên hệ chủ nhà nếu có nhầm lẫn.';
         Store.i.authMsgType = reissued ? 'info' : 'err';
         WidgetsBinding.instance.addPostFrameCallback((_) => Store.i.setSession(null));
         I18n.tenantSide = true;

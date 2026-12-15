@@ -68,4 +68,24 @@ void main() {
     expect(keys.contains('overdue'), true);
     expect(keys.contains('residence'), true);
   });
+
+  test('mã cấp dùng 1 lần: quên mật khẩu → mã mới → đặt lại, phiên cũ hết hạn', () {
+    final t = tenant('t5')!;
+    expect(tenantHasPw(t), true); // khách mẫu đã có mật khẩu
+    expect(checkTenantPw(t, demoTenantPw), true);
+    final v0 = t['account']['codeVer'];
+    final c0 = t['account']['code'];
+    issueLoginCode(t); // chủ nhà cấp mã mới: không đăng xuất khách
+    expect(t['account']['codeVer'], v0);
+    expect(t['account']['code'], isNot(c0));
+    final c1 = t['account']['code'];
+    setTenantPwWithCode(t, 'moi12345');
+    expect(checkTenantPw(t, 'moi12345'), true);
+    expect(checkTenantPw(t, demoTenantPw), false);
+    expect(t['account']['code'], isNot(c1));
+    expect(t['account']['codeVer'], v0 + 1); // thiết bị khác bị đăng xuất
+    changeTenantPw(t, 'abc12345');
+    expect(checkTenantPw(t, 'abc12345'), true);
+    expect(t['account']['codeVer'], v0 + 1);
+  });
 }

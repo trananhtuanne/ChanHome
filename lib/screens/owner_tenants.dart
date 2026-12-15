@@ -369,12 +369,13 @@ class _TenantDetailState extends State<TenantDetailScreen> with Watch {
       const Sec('Liên hệ khẩn cấp'),
       Note((em['name'] ?? '') != '' ? '${em['name']} (${(em['rel'] ?? '') == '' ? '—' : em['rel']}) · ${em['phone']}' : 'Khách chưa cung cấp', icon: 'phone'),
       const Sec('Tài khoản ứng dụng'),
-      if (acc['resetReq'] != null) AlertBox('Khách yêu cầu cấp lại mã lúc ${fmtDT(acc['resetReq'])}.', kind: 'warn'),
+      if (acc['resetReq'] != null) AlertBox('Khách cần mã đăng nhập (yêu cầu lúc ${fmtDT(acc['resetReq'])}). Gửi mã bên dưới cho khách, hoặc cấp mã mới.', kind: 'warn'),
       CardBox(
         pad: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           KVRow('Đăng nhập bằng', '${t['phone']}${(t['email'] ?? '') != '' ? ' · ${t['email']}' : ''}'),
-          KVRow('Mã đăng nhập', null, vw: Row(mainAxisSize: MainAxisSize.min, children: [
+          KVRow('Mật khẩu', tenantHasPw(t) ? 'Đã tạo${acc['pwAt'] != null ? ' · ${fmtDT(acc['pwAt'])}' : ''}' : 'Chưa kích hoạt (khách chưa tạo mật khẩu)', color: tenantHasPw(t) ? null : C.amber),
+          KVRow(tenantHasPw(t) ? 'Mã đặt lại (1 lần)' : 'Mã kích hoạt (1 lần)', null, vw: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(showCode ? '${acc['code']}' : '••••••', style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 3)),
             const SizedBox(width: 8),
             Lnk(showCode ? 'Ẩn' : 'Hiện', () => setState(() => showCode = !showCode)),
@@ -385,7 +386,7 @@ class _TenantDetailState extends State<TenantDetailScreen> with Watch {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: BtnRow([
-              Btn('Sao chép mã gửi khách', () => copyText(loginCodeMsg(t)), icon: 'copy', sm: true),
+              Btn('Sao chép tin gửi khách', () => copyText(loginCodeMsg(t)), icon: 'copy', sm: true),
               Btn('Cấp mã mới', () async {
                 await reissueCode(context, t);
                 setState(() => showCode = true);
@@ -591,21 +592,21 @@ class _InviteState extends State<InviteScreen> with Watch {
   Widget build(BuildContext context) {
     final t = tenant(widget.id)!;
     final msg = loginCodeMsg(t);
-    return Scr(title: 'Mã đăng nhập cho khách', body: [
+    return Scr(title: 'Mã kích hoạt cho khách', body: [
       AlertBox('', kind: 'ok', child: Text.rich(TextSpan(style: const TextStyle(fontSize: 13, color: C.green), children: [
         const TextSpan(text: 'Đã tạo hồ sơ cho '),
         TextSpan(text: t['name'], style: const TextStyle(fontWeight: FontWeight.w700)),
-        TextSpan(text: ' tại ${unitFull(t['roomId'], t['box'])}. Đưa mã dưới đây cho khách để đăng nhập.'),
+        TextSpan(text: ' tại ${unitFull(t['roomId'], t['box'])}. Gửi mã dưới đây để khách kích hoạt tài khoản.'),
       ]))),
       CardBox(
         child: Column(children: [
-          const Text('Mã đăng nhập 6 số', style: tS),
+          const Text('Mã kích hoạt 6 số (dùng 1 lần)', style: tS),
           Text('${t['account']['code']}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 8)),
           Text.rich(TextSpan(style: tS, children: [
             const TextSpan(text: 'Khách nhập '),
             TextSpan(text: t['phone'], style: const TextStyle(fontWeight: FontWeight.w700)),
             if ((t['email'] ?? '') != '') ...[const TextSpan(text: ' hoặc '), TextSpan(text: t['email'], style: const TextStyle(fontWeight: FontWeight.w700))],
-            const TextSpan(text: ' + mã này'),
+            const TextSpan(text: ' → nhập mã này → tự tạo mật khẩu'),
           ]), textAlign: TextAlign.center),
         ]),
       ),
@@ -613,7 +614,7 @@ class _InviteState extends State<InviteScreen> with Watch {
       Note(msg, icon: 'mail'),
       Btn('Sao chép tin nhắn', () => copyText(msg), icon: 'copy', block: true),
       const Gap(10),
-      const Text('Mã dùng được nhiều lần. Bạn xem lại mã bất cứ lúc nào trong hồ sơ khách, mục Tài khoản ứng dụng.', style: tS),
+      const Text('Mã chỉ dùng 1 lần. Sau khi khách tạo mật khẩu, app tự đổi sang mã mới để dùng khi khách quên mật khẩu — xem trong hồ sơ khách, mục Tài khoản ứng dụng.', style: tS),
       const Gap(10),
       Btn.pri('Xem hồ sơ khách', () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => TenantDetailScreen(t['id']))), block: true),
     ]);
